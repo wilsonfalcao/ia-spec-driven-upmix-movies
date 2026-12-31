@@ -1,0 +1,83 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  laravel-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    restart: unless-stopped
+    gpus: all
+    environment:
+      - HEALTHCHECK_STRICT_GPU=false
+    volumes:
+      - .:/app
+      - ./specs/constitution.md:/app/specs/constitution.md:ro
+      - model_cache:/root/.cache
+      - media_local:/data/media
+    ports:
+      - "8080:8080"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/api/health || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  worker-ingest:
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    command: ["php", "artisan", "queue:work", "rabbitmq", "--queue=queue.ingest"]
+    restart: unless-stopped
+    volumes:
+      - .:/app
+      - ./specs/constitution.md:/app/specs/constitution.md:ro
+      - media_local:/data/media
+    depends_on:
+      laravel-web:
+        condition: service_healthy
+
+  worker-upmix-gpu:
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    command: ["php", "artisan", "queue:work", "rabbitmq", "--queue=queue.upmix", "--timeout=0"]
+    restart: unless-stopped
+    gpus: all
+    volumes:
+      - .:/app
+      - ./specs/constitution.md:/app/specs/constitution.md:ro
+      - model_cache:/root/.cache
+      - media_local:/data/media
+    depends_on:
+      laravel-web:
+        condition: service_healthy
+
+  worker-cleanup:
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    command: ["sh", "-c", "php artisan schedule:work & php artisan queue:work rabbitmq --queue=queue.audit,queue.cleanup"]
+    restart: unless-stopped
+    volumes:
+      - .:/app
+      - ./specs/constitution.md:/app/specs/constitution.md:ro
+      - media_local:/data/media
+    depends_on:
+      laravel-web:
+        condition: service_healthy
+
+volumes:
+  model_cache:
+  media_local:

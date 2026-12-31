@@ -39,3 +39,18 @@ Este documento estabelece os princípios inegociáveis, restrições operacionai
      - Ausência de canais mudos (`mean_volume` válido em todos os canais ativos) e ausência de *clipping* (`max_volume <= 0.0 dB`).
 3. **Gate 3 — Higienização Pós-Produção:**
    - A remoção de `./work_tmp` e arquivos de teste só está autorizada **após** a aprovação integral no Gate 2.
+
+---
+
+## 4. Políticas de Governança, Registro de Conhecimento e Evolução
+1. **Imutabilidade da Constituição pelo Agente (Cláusula Pétrea):**
+   - Este arquivo (`specs/constitution.md`) é estritamente somente leitura (*read-only*) para o agente. O agente está **terminantemente proibido** de editar, sobrescrever, remover, renomear ou adicionar regras neste documento sob qualquer hipótese, mesmo durante refatorações ou novas implementações. Alterações na constituição são prerrogativa exclusiva do operador humano.
+2. **Idempotência e Verificação Prévia de Estado:**
+   - Antes de iniciar qualquer tarefa (`Txx`), o agente deve consultar `specs/tasks.md` e `memory/EXECUTION_LOG.md`. Tarefas já marcadas como `[x]` cujo artefato de saída exista e passe na validação técnica **não devem ser reexecutadas**.
+3. **Registro Obrigatório de Logs e Base de Conhecimento:**
+   - Ao concluir cada tarefa, correção ou nova funcionalidade, o agente deve atualizar obrigatoriamente:
+     - `specs/tasks.md`: marcar `[x]` com *timestamp* e caminho do artefato gerado;
+     - `memory/EXECUTION_LOG.md`: registrar resumo técnico, parâmetros utilizados, tempo de execução, consumo de recursos e saída de validação do `ffprobe`;
+     - `memory/KNOWN_ISSUES.md`: documentar decisões arquiteturais, ajustes específicos da VM e soluções de erros encontrados para evitar reincidência em ciclos futuros.
+4. **Evolução Incremental sem Regressão:**
+   - Novas funcionalidades e melhorias solicitadas ao longo do crescimento do projeto devem ser adicionadas como novos Casos de Uso (`UC-02+`) em `specs/spec.md`, novas fases em `specs/plan.md` e novas tarefas sequenciais em `specs/tasks.md`, preservando intactos o histórico concluído e as regras desta constituição.
